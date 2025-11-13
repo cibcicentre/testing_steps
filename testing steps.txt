@@ -1,0 +1,124 @@
+On our workstation, we have two workspaces, dji_ws and ros2_ws.
+
+In dji_ws, we have two packages: 3d_drone_experiment and dji_ros2_utility.
+
+We have ROS 2 Humble installed. Then we follow the steps below to build workspace dji_ws.
+1. source the ROS 2 setup scriptdsadsa
+    source /opt/ros/humble/setup.bash
+2. create the workspace directory
+mkdir -p ~/dji_ws/src
+cd ~/dji_ws
+3. Initialize the Workspace
+   colcon build 
+4. Source the Setup Script
+source install/setup.bash
+5. Create two Packages
+cd ~/dji_ws/src
+ ros2 pkg create --build-type ament_cmake 3d_drone_experiment
+ ros2 pkg create --build-type ament_cmake dji_ros2_utility
+6. Build the Workspace Again
+cd ~/dji_ws
+colcon build
+7. Source the Workspace Again
+source install/setup.bash
+
+The source code of package 3d_drone_experiment is in directory ai_3d_indoor-2E3C
+The source code of package dji_ros2_utility in directory dji_ros2_srv_action-0007
+
+In ros_ws, there is only a public package crazyswarm2, whose source code can be found here: https://github.com/IMRCLab/crazyswarm2
+Inside ~/ros_ws/src/crazyswarm2/crazyflie/config, there is a crazyflies.yaml, in which we list all robots.
+
+
+On our Raspberry Pi 4, there is only one workspace, dji_ws, in which there are three packages: adaptive_controller, dji_ros2, and dji_ros2_utility.
+The steps for creating a ROS 2 workspace and adding new packages have been detailed before for the workspaces on the workstation. So, we do not repeat them here.
+
+The source code of package adaptive_controller is in directory AdaptiveController-CF83
+The source code of package dji_ros2 is in directory dji_ros2_node-D88E
+The source code of package dji_ros2_utility is in directory dji_ros2_srv_action-0007
+
+
+After operating "colcon build" in every workspace, we start the experiment.
+
+First, we run our Next Best View (NBV) module on our workstation to generate the first three NBVs. In the following steps, this module will generate an NBV based on the pose and the image sent back from the drone in each step.
+
+Then, we open eight windows on our workstation to operate the drone.
+In the first window, we ssh Raspberry Pi and launch package dji_ros2.
+$ros2 launch dji_ros2 dji_launch.py
+Then, we input the IP and port on the Android Phone to connect the Phone and the Pi.
+
+In the second window, we launch crazyflie to acquire the real-time position of the drone. 
+$ros2 launch crazyflie launch.py
+
+In the third window, we run extract_path_node to set the trajectory for the drone.
+$ros2 run 3d_drone_experiment extract_path_node
+
+In the fourth window, we ssh Raspberry Pi and launch the package adaptive_controller, which is used to control and supervise the drone.  
+$ros2 launch adaptive_controller adaptive_controller_launch.py
+
+In the fifth window, we run extract_pose_node to save the drone's pose. 
+$ros2 run 3d_drone_experiment extract_path_node
+
+In the sixth window, we run extract_image_node to take the image of the drone and save the image. 
+$ros2 run 3d_drone_experiment extract_image_node
+
+In the seventh window, we run experiment_manager_node to operate the drone. 
+$ros2 run 3d_drone_experiment experiment_manager_node
+Then, we press space, the drone takes off.
+
+In the eighth window, we call a service to enable the switch between manual mode and automatic mode.
+$ros2 service call /adptive_controller_1/request_pause dji_ros2_utility/srv/Trigger "{name: 'auto_resume'}"
+Then, we press E in the seventh window, the drone starts to fly automatically. If we want to return to manual mode, we can press ESC in the seventh window.
+
+Android Application and connection to the system
+1. Access the ROS2 Menu (on Android App)
+Launch the Android application designed to communicate with the Raspberry Pi over a network using ROS2 protocols.
+Navigate to the ROS2 Menu
+This menu has tabs and input fields for different connection parameters and operational controls.
+
+2. Configure Connection Parameters
+This is the key step where you tell the Android device how to talk to the Raspberry Pi.
+
+Your inputs are required for these info:
+Raspberry Pi IP Address
+Example: 192.168.1.100
+This is the address your Android device will use to locate your Pi on the same Wi-Fi network or LAN.
+
+TCP Port
+Example: 8888 or a port specifically set up for ROS2 communication over TCP.
+
+UDP Port
+Example: 8889
+
+3. Initiate the Connection
+Before you tap Start:
+Ensure the ROS2 nodes and server process are running on the Raspberry Pi.
+Then in the app:
+After entering the IP and port values, hit Start.
+If successful, a handshake occurs—your Android device becomes a ROS2 node or client.
+
+Real-time logs and messages will start appearing in the Raspberry Pi terminal—these may include:
+
+Connection acknowledgments
+Sensor data streams
+Joystick control commands
+
+4. System Readiness and Testing
+Once the connection is active:
+The system is now “live” and you can:
+
+Send joystick commands from the Android app (mapped through DJI SDK) to control a drone.
+Receive telemetry or video data from the Pi (or another ROS2 node).
+Trigger ROS2 services like takeoff, land, follow_me, etc.
+
+5. Android App Code and Architecture Insights
+Key Architecture Components:
+Network Layer:
+Handles TCP/UDP sockets
+Manages connection with Raspberry Pi 
+
+DJI Mobile SDK Integration:
+Enables aircraft control (e.g. DJI drones) using a mobile device’s sensors or joystick
+Might include:
+Virtual Stick control for flight
+Real-time status monitoring
+Gimbal and camera controls
